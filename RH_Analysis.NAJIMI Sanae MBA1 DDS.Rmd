@@ -1,0 +1,192 @@
+---
+title: "Analyse RH de l'attrition des employés"
+author: "Najimi Sanae"
+date: "2024-12-11"
+output: pdf_document
+---
+```{r, include = TRUE, warning=FALSE, message=FALSE}
+library(dplyr)
+library(ggplot2)
+library(corrplot)
+```
+
+```{r read_file, include=FALSE, warning=FALSE}
+#lecure du fichier
+RH<-read.csv(file="C:/Users/BARRAQ/Desktop/R MBA DDS/test R/RH.csv")
+```
+
+
+```{r setup, include=TRUE, warning=FALSE}
+#Avant d'entamer l'analyse il est important de savoir l'existence des valeurs manquantes 
+#comme elles peuvent impacter les résultats de notre analyse 
+missing_vals <- sum(is.na(RH)) #somme des valeurs manquantes dans notre data set
+#Pour vérifier encore plus l'existence des valeurs manquantes on calcule le total des valeurs manquantes par colonne
+colSums(is.na(RH))
+#Commentaire : On remarque qu'il n'y a aucune valeur manquante 
+#donc notre data set donc on peut entamer notre analyse
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 1 :
+nrow(RH)
+ncol(RH) 
+#Commentaire: Le jeu de données comprend 1470 lignes et 35 colonnes
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 2 :
+sum(RH$Attrition == 'Yes')
+sum(RH$Attrition =='No')
+ggplot(RH, mapping = aes(x = Attrition))+ geom_bar(fill ='red')+
+  geom_text(stat = 'count', aes(label = ..count..), vjust = -0.5)+
+  labs(title = "Nombre d'employés par attrition",
+       x = "restant/démissioné", 
+       y = "total") +
+  theme(plot.title = element_text(hjust = 0.5))+
+  theme_minimal()
+#Commentaire : Le total des employés restants est de 1233 employés alors
+#que le nombre des employés qui ont démissionés est de 237 employés.
+#Le graphe en barre permet d'avoir une visualisation des nombres de démissions et des employés
+#restants et confirme les résultats précedentes
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 3 : 
+summary(RH$Age)
+#Commentaire :La médiane des ages des employés est de 36 alors que la moyenne 
+#est de 36.92, les deux mesures sont legèrement différentes.
+#La raison que la médiane diffère un peu de la moyenne est que cette dernière est sensible
+#aux valeurs extremes, donc celà suggère une éventuelle existence des valeurs extremes.
+#Mais comme la différence entre les deux mesures n'est pas significative celà veut dire que 
+#l'impact de ces valeurs extremes n'est pas très important et que ces valeurs ne sont pas très lointes
+#des autres observations des ages.
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 4 : 
+ggplot(RH,mapping = aes(x = Attrition, y = Age ))+geom_boxplot()+
+  labs(title = "Age par Attrition des employés",
+       x = "Attrition",
+       y = "Age")+
+  theme(plot.title = element_text(hjust = 0.5))
+
+#Commentaire: Les gens qui restent dans l'entreprise sont ceux qui sont les plus agées,
+#cette remarque est logique dans le contexte actuel du marché de travail 
+#car les jeunes ont plus tendance actuellement de changer souvent le lieux du travail, 
+#soit pour changer l'environnement du travail ou pour des éventuelles augmentations 
+#de salaires ou de statuts , alors que les personnes plus agées priorisent souvent
+#la stabilité et la promotion en interne ainsi que certains ont
+# une perception de loyauté envers l'entreprise dans laquelle ils ont travaillé
+#pendant une longue durée
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 5 :
+ggplot(RH, mapping = aes(x = Department, fill = Attrition))+ geom_bar(position = 'fill')+
+  geom_text(
+    aes(
+      label = scales::percent((..count..) / tapply(..count.., ..x.., sum)[..x..], accuracy = 0.1),
+      group = Attrition
+    ),
+    stat = "count",
+    position = position_fill(vjust = 0.5),  
+    size = 3,
+    color = 'white'
+  )+
+  labs(title = "Relation entre les départements et les attritions",
+     x = "Departements",
+     y = "total") +
+    theme(plot.title = element_text(hjust = 0.5))+
+  theme_minimal()
+#Commentaire: Oui,Il existe un département qui a le plus nombre de démissions,
+#c'est le département Sales qui a plus d'attritions que les autres départements
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 6 :
+ggplot(RH, mapping = aes(x = BusinessTravel, fill = Attrition))+ geom_bar(position = 'fill')+
+  geom_text(
+    aes(
+      label = scales::percent((..count..) / tapply(..count.., ..x.., sum)[..x..], accuracy = 0.1),
+      group = Attrition
+    ),
+    stat = "count",
+    position = position_fill(vjust = 0.5),
+    size = 3,
+    color = 'white'
+  )+
+  labs(title = "Relation entre les voyages et les attritions",
+       x = "voyages",
+       y = "total")+
+  theme_minimal()
+#Commentaire: Oui il y a une relation entre les voyages et les attritions , 
+#on remarque que les employés qui voyagent frequemment ont plus tendance à démissioner,
+#alors que les employés qui ne voyagent pas ont le plus faible taux de démissions , 
+#ceci montre une correlation positive entre les voyages et les démissions
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Queston 7 : 
+#Parmi les variables qui peuvent avoir une influence sur l'attrition :
+#Monthly income, et le travail des heures sups
+  #1. Analyse de la relation entre l'attrition et le revenu mensuel
+ggplot(RH,mapping = aes(x = Attrition, y = MonthlyIncome))+geom_boxplot()+
+  labs(x = 'Attrition',
+       y = 'Revenu mensuel',
+       title = 'Relation entre l\'attrition et le revenu mensuel')+
+  theme(plot.title = element_text(hjust = 0.5))
+
+#Commentaire :On remarque que les employés qui restent ont une fourchette de salaire supérieure 
+#à ceux qui démissionnent , donc le salaire mensuel semble avoir des  impactes sur
+#l'attrition des employés
+  
+  #2. Analyse de la relation entre l'attrition et le travail des heures sups 
+ggplot(RH, mapping = aes(x = OverTime, fill = Attrition))+ geom_bar(position = 'fill')+
+  geom_text(
+    aes(
+      label = scales::percent((..count..) / tapply(..count.., ..x.., sum)[..x..], accuracy = 0.1),
+      group = Attrition
+    ),
+    stat = "count",
+    position = position_fill(vjust = 0.5),  
+    size = 3,
+    color = 'white'
+  )+
+  labs(title = "Relation entre le travail des heures sups  et l'attrition",
+     x = "travail des heures sup",
+     y = "total")+  theme(plot.title = element_text(hjust = 0.5))+
+  theme_minimal()
+#Commentaire: On remarque que les gens qui travaillent des heures sups ont plus tendance à
+# démissioner que les employés qui ne travaillent pas des heures sups. 30.5% des employés 
+#qui travaillent des heures sups quittent l'entreprise tandis que seulement 10.4%
+#des employés qui ne travaillent pas des heures sups quittent l'entreprise
+# donc il y a une correlation positive entre les deux variables
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 8 :
+revenue_by_department <- group_by(RH,Department) %>% summarise(salaire_moyen = mean(MonthlyIncome), Age_moyen = mean(Age))
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 9 :
+Rh2 <- mutate(RH,MonthlyRte_By_HourlyRte = MonthlyRate/HourlyRate)
+```
+
+
+```{r , include=TRUE, warning=FALSE}
+#Question 10 :
+matrice_corr <- cor(RH[,c('Age', 'MonthlyRate','MonthlyIncome','TotalWorkingYears')])
+corrplot(matrice_corr, type = "upper", method = "circle",tl.srt = 3)
+#Commentaire: Les colonnes qui sont plus correlées sont: En premier lieu :Total Working years 
+#et le monthly Income avec une forte correlation positive, et en deuxième lieu :
+#Total working years et Age avec une correlation positive aussi.
