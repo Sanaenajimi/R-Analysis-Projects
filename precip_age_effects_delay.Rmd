@@ -1,0 +1,62 @@
+---
+title: "Impact de l'age  des avionset des précip sur le retard"
+output:
+  pdf_document:
+    number_sections: true
+    latex_engine: xelatex
+geometry: margin=1in
+header-includes:
+  - \setlength{\parindent}{0cm}
+  - \raggedright
+---
+
+```{r ,include =TRUE}
+library(dplyr)
+library(nycflights13)
+library(ggplot2)
+```
+
+
+```{r setup1, include=TRUE}
+options(width= 80)
+#Ajouter colonne avec Calcul de l'age des avions
+Age_plane <- mutate(planes, age = 2013 - year)
+
+#Calcuer la moyenne des ratrds par avion
+mean_delay_by_plane <- group_by(flights,tailnum)%>%summarise(mean_delay = mean(arr_delay,na.rm =TRUE))
+
+#joindre les deux tables :
+joined_mean_age <- Age_plane %>% left_join(mean_delay_by_plane, by = 'tailnum')
+
+#graphe qui montre si les avions plus jeunes ont plus de retards ou l'opposé
+#Quand on a deux données numériques : on utilise le geom point
+```
+
+
+```{r set2, include=TRUE}
+options(width= 80)
+ggplot(data=joined_mean_age, mapping =aes(x=age, y = mean_delay)) + geom_point()+geom_smooth()
+#Commentaire : On remarque que l'age des avions impacte le délai de retard moyen, les avions les plus vieilles ont une moyenne de retard supérieure aux avions plus jeunes
+```
+
+
+```{r set3, include=TRUE}
+options(width= 80)
+#On calcule le nombre de précipitations par mois et par jour (groupement par jour )
+precip_by_month_day <- group_by(weather,month,day)%>%summarise(mean_precip = mean(precip))
+delay_by_day <- group_by(flights, month,day)%>%summarise(mean_retard = mean(arr_delay, na.rm=TRUE))
+
+#jointure moyenne des precip avec moyenne des retard
+joined_precip_delay <- precip_by_month_day %>% left_join(delay_by_day, by =c('month','day'))
+#Graphique :
+```
+
+
+```{r set4, include=TRUE}
+options(width= 80)
+ggplot(data=joined_precip_delay, mapping =aes(x=mean_precip , y =mean_retard)) + geom_point()+geom_smooth()
+
+#Commentaire : On remarque que les précipitations impacent la moyenne des retards des avions : plus que les précipitations augmentent , plus que le retard augmente
+       
+```
+

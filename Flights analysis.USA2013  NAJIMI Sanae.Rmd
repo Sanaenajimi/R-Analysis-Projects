@@ -1,0 +1,233 @@
+---
+title: "Flights Analysis, USA 2013"
+author: "Najimi Sanae"
+date: "2025-01-16"
+output: pdf_document
+---
+```{r}
+library(tidyverse)
+library(nycflights13)
+library(corrplot)
+library(maps)
+
+```
+
+
+```{r setup, include=TRUE,warning=FALSE}
+# Data Loading
+flights <- nycflights13::flights
+
+# Data Exploration
+ncol(flights)  # Number of columns
+nrow(flights)  # Number of rows
+colnames(flights)  # Column names
+sapply(flights, typeof)  # Data types of columns
+missing_by_col <- colSums(is.na(flights))  # Missing values per column
+
+# Data Cleaning
+flights_clean <- flights %>%
+  filter(!is.na(dep_time), !is.na(arr_time), !is.na(dep_delay),
+         !is.na(arr_delay), !is.na(air_time))
+
+# Statistical Summary of Numeric Data
+numeric_data <- flights_clean %>% select_if(is.numeric)
+summary(numeric_data)
+#This summary helps identify potential outliers (e.g., extreme delays) and irregular distributions.
+
+# Correlation Analysis
+#Examining relationships between numeric variables, such as departure delays, arrival delays, airtime, and distance.
+numeric_data_relevant <- flights_clean %>% select(dep_delay, arr_delay, air_time, distance)
+cor_matrix <- cor(numeric_data_relevant, use = "complete.obs")
+corrplot(cor_matrix, method = "color", type = "upper", tl.cex = 0.8,
+         title = "Correlation Between Relevant Quantitative Variables",
+         mar = c(0, 0, 1, 0))
+# Strong correlations are expected between `dep_delay` and `arr_delay`, indicating a causal relationship where late departures lead to late arrivals.
+
+# Average Delays by Month
+# Aggregating and visualizing monthly trends in average departure and arrival delays.
+monthly_delays <- flights_clean %>%
+  group_by(month) %>%
+  summarise(
+    mean_dep_delay = mean(dep_delay, na.rm = TRUE),
+    mean_arr_delay = mean(arr_delay, na.rm = TRUE),
+    .groups = 'drop'
+  )
+ggplot(monthly_delays, aes(x = month)) +
+  geom_line(aes(y = mean_dep_delay, color = "Departure Delay")) +
+  geom_line(aes(y = mean_arr_delay, color = "Arrival Delay")) +
+  scale_color_manual(values = c("Departure Delay" = "red", "Arrival Delay" = "blue")) +
+  labs(
+    title = "Average Monthly Delays",
+    x = "Month",
+    y = "Average Delay (minutes)",
+    color = "Delay Type"
+  ) +
+  theme_minimal()
+
+# Interpretation:
+# Summer months (June and July) often show higher delays due to increased air traffic.
+
+# Average Delays by Day of the Week
+# Analyzing how delays vary across weekdays.
+weekday_delays <- flights_clean %>%
+  mutate(weekday = weekdays(as.Date(paste(year, month, day, sep = "-")))) %>%
+  group_by(weekday) %>%
+  summarise(
+    mean_dep_delay = mean(dep_delay, na.rm = TRUE),
+    mean_arr_delay = mean(arr_delay, na.rm = TRUE),
+    .groups = 'drop'
+  )
+ggplot(weekday_delays, aes(x = reorder(weekday, mean_dep_delay), y = mean_dep_delay)) +
+  geom_col(fill = "orange") +
+  labs(
+    title = "Average Delays by Day of the Week",
+    x = "Day of the Week",
+    y = "Average Delay (minutes)"
+  ) +
+  theme_minimal()
+
+# Interpretation:
+# High travel days like Mondays and Fridays may show increased delays due to heavy air traffic.
+
+# Average Delays by Hour
+# Examining how delays vary throughout the day.
+time_delays <- flights_clean %>%
+  group_by(hour) %>%
+  summarise(
+    mean_dep_delay = mean(dep_delay, na.rm = TRUE),
+    mean_arr_delay = mean(arr_delay, na.rm = TRUE),
+    .groups = 'drop'
+  )
+ggplot(time_delays, aes(x = hour)) +
+  geom_line(aes(y = mean_dep_delay, color = "Departure Delay")) +
+  geom_line(aes(y = mean_arr_delay, color = "Arrival Delay")) +
+  scale_color_manual(values = c("Departure Delay" = "red", "Arrival Delay" = "blue")) +
+  labs(
+    title = "Average Delays by Hour",
+    x = "Hour",
+    y = "Average Delay (minutes)",
+    color = "Delay Type"
+  ) +
+  theme_minimal()
+
+# Interpretation:
+# Delays are often more significant in the late afternoon and evening (18h -19h) due to the accumulation of earlier delays.
+
+# Seasonal Analysis for delays:
+#first step : adding a column that indicates the according season for each month
+flights_clean <- flights %>%
+  filter(!is.na(dep_delay), !is.na(arr_delay)) %>%
+  mutate(
+    season = case_when(
+      month %in% c(12, 1, 2) ~ "Winter",
+      month %in% c(3, 4, 5) ~ "Spring",
+      month %in% c(6, 7, 8) ~ "Summer",
+      month %in% c(9, 10, 11) ~ "Fall"
+    )
+  )
+
+# Average delays by season
+seasonal_delays <- flights_clean %>%
+  group_by(season) %>%
+  summarise(
+    mean_dep_delay = mean(dep_delay, na.rm = TRUE),
+    mean_arr_delay = mean(arr_delay, na.rm = TRUE),
+    num_flights = n(),
+    .groups = 'drop'
+  )
+
+print(seasonal_delays)
+
+# Visualizing seasonal trends
+ggplot(seasonal_delays, aes(x = season)) +
+  geom_bar(aes(y = mean_dep_delay, fill = "Departure Delay"), stat = "identity", position = "dodge") +
+  geom_bar(aes(y = mean_arr_delay, fill = "Arrival Delay"), stat = "identity", position = "dodge") +
+  scale_fill_manual(values = c("Departure Delay" = "red", "Arrival Delay" = "blue")) +
+  labs(
+    title = "Average Delays by Season",
+    x = "Season",
+    y = "Average Delay (minutes)",
+    fill = "Delay Type"
+  ) +
+  
+  theme_minimal()
+
+# Interpretation:
+# Winter : often experiences higher delays, potentially due to weather conditions like snow and storms.
+# Summer: also shows elevated delays due to increased travel demand and thunderstorms.
+# Spring and Fall tend to have fewer delays, reflecting calmer weather and moderate travel demand.
+
+#Delays by Airport
+# Summarizing average delays for each airport
+airport_delays <- flights %>%
+  group_by(dest) %>%
+  summarise(
+    avg_arr_delay = mean(arr_delay, na.rm = TRUE),
+    avg_dep_delay = mean(dep_delay, na.rm = TRUE),
+    num_flights = n(),
+    .groups = 'drop'
+  )
+
+# Merging with airport locations
+airport_data <- airports %>%
+  select(faa, lat, lon) %>%
+  rename(dest = faa)
+
+airport_delays <- left_join(airport_delays, airport_data, by = "dest")
+
+# Removing airports with no delay data or missing locations
+airport_delays <- airport_delays %>%
+  filter(!is.na(lat) & !is.na(avg_arr_delay) & !is.na(avg_dep_delay))
+
+# Visualization: Average Arrival Delays on a U.S. Map
+# Getting U.S. map data
+us_map <- map_data("state")
+
+# Plotting the map with airport delays
+ggplot() +
+  geom_polygon(data = us_map, aes(x = long, y = lat, group = group),
+               fill = "lightgrey", color = "white") +
+  geom_point(data = airport_delays, aes(x = lon, y = lat, size = avg_arr_delay, color = avg_arr_delay),
+             alpha = 0.7) +
+  scale_color_gradient(low = "blue", high = "red", na.value = "grey50",
+                       name = "Avg Arrival Delay (min)") +
+  labs(
+    title = "Average Arrival Delays by Airport in the U.S.",
+    subtitle = "Circle size and color represent delay magnitude",
+    x = "Longitude",
+    y = "Latitude"
+  ) +
+  theme_minimal()
+
+# Interpretation:
+# The map highlights airports with the highest average arrival delays. Larger, red circles indicate airports with more severe delays.
+
+# Further Analysis: Airports with the Highest Delays
+top_delayed_airports <- airport_delays %>%
+  arrange(desc(avg_arr_delay)) %>%
+  head(10)
+
+print(top_delayed_airports)
+
+# Interpretation:
+# The table shows the 10 airports with the highest average arrival delays, allowing a focus on these hubs for further analysis.
+
+# Visualization: Number of Flights by Airport
+ggplot() +
+  geom_polygon(data = us_map, aes(x = long, y = lat, group = group),
+               fill = "lightgrey", color = "white") +
+  geom_point(data = airport_delays, aes(x = lon, y = lat, size = num_flights),
+             color = "purple", alpha = 0.6) +
+  labs(
+    title = "Number of Flights by Airport in the U.S.",
+    subtitle = "Circle size represents the volume of flights",
+    x = "Longitude",
+    y = "Latitude"
+  ) +
+  theme_minimal()
+
+# Interpretation:
+# This map visualizes the distribution of flight volumes across U.S. airports. Larger circles indicate busier airports, which often correlate with higher delays due to congestion.
+  
+```
+
